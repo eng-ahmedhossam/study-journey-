@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="neon">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#070B12">
+  <title>رحلة المذاكرة — أحمد</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- الشريط العلوي لتبديل الثيمات -->
+  <header class="top-bar">
+    <div class="top-bar-inner">
+      <div class="brand-title">
+        <span>رحلة المذاكرة</span>
+        <span class="meta" id="headerUserName">• أحمد</span>
+      </div>
+      <div class="theme-pills" role="group" aria-label="اختيار الثيم الليلي">
+        <button type="button" class="theme-btn is-active" data-theme-pick="neon">⚡ نيون</button>
+        <button type="button" class="theme-btn" data-theme-pick="pistachio">🌙 فستق</button>
+        <button type="button" class="theme-btn" data-theme-pick="sunset">🌆 غروب</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="app-container">
+
+    <!-- ========================================================================
+         الشاشة ٠: الدخول (تظهر بس لما السيرفر مفعّل)
+         ======================================================================== -->
+    <section class="screen" id="screen-login">
+      <div class="login-hero">
+        <div class="login-title">رحلة المذاكرة</div>
+        <div class="meta">سجّل دخول عشان تقدّمك يتزامن بين أجهزتك</div>
+      </div>
+      <div class="card">
+        <div class="field">
+          <label class="field-label" for="loginUser">اسم المستخدم</label>
+          <input id="loginUser" class="text-input" autocomplete="username" placeholder="مثال: ahmed">
+        </div>
+        <div class="field">
+          <label class="field-label" for="loginPass">كلمة السر</label>
+          <input id="loginPass" class="text-input" type="password" autocomplete="current-password" placeholder="٨ حروف على الأقل">
+        </div>
+        <div class="sync-msg" id="loginMsg"></div>
+        <button type="button" class="btn btn-primary" id="loginBtn">دخول</button>
+        <div class="login-actions">
+          <button type="button" class="btn btn-soft" id="registerBtn">حساب جديد</button>
+          <button type="button" class="btn btn-ghost" id="skipLoginBtn">ابدأ من غير حساب</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         الشاشة ١: التركيز (الرئيسية)
+         ======================================================================== -->
+    <section class="screen is-active" id="screen-focus">
+      <div class="hero-exam" id="nearestExamBanner">
+        <div class="hero-exam-top">
+          <span class="hero-exam-title" id="nearestExamTitle">فاضل ٢٠ يوم على الحوسبة الموزعة</span>
+          <span class="chip chip-new" id="remainingHoursChip">الباقي ٥٧ ساعة مذاكرة</span>
+        </div>
+        <div class="meta" id="nearestExamMeta">السبت ٢ يناير ٢٠٢٧ • من ١ لـ ٣ العصر</div>
+      </div>
+
+      <!-- كارت البدء: فوق خانات الإعداد عشان زر البدء يبان من غير سكرول -->
+      <div class="card start-card">
+        <div class="start-head">
+          <div class="start-text">
+            <div class="card-title" id="startSummary">الحوسبة الموزعة • الفصل ١</div>
+            <div class="meta" id="startSceneLabel">قطر • مشهد النهار</div>
+          </div>
+          <div class="scene-preview" id="scenePreview" aria-hidden="true"></div>
+        </div>
+
+        <div class="field-label" style="margin-bottom:6px;">مدة الجلسة</div>
+        <div class="segmented" role="group" aria-label="مدة الجلسة">
+          <button type="button" class="seg-btn is-active" data-len-btn="50">٥٠ دقيقة (افتراضي)</button>
+          <button type="button" class="seg-btn" data-len-btn="90">جلسة طويلة ٩٠ دقيقة</button>
+        </div>
+
+        <button type="button" class="btn btn-primary" id="startSessionBtn">ابدأ</button>
+      </div>
+
+      <div class="card">
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="subjectSelect">المادة</label>
+            <select id="subjectSelect" class="select-box"></select>
+            <span class="meta" id="subjectBookMeta"></span>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="unitSelect">الوحدة</label>
+            <select id="unitSelect" class="select-box"></select>
+            <div class="chip-row" id="unitChipRow"></div>
+            <button type="button" class="btn btn-ghost guide-btn" id="unitGuideBtn">إزاي تذاكرها</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label class="field-label" for="routeSelect">مسار الرحلة</label>
+            <select id="routeSelect" class="select-box"></select>
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="transportSelect">وسيلة السفر</label>
+            <select id="transportSelect" class="select-box">
+              <option value="قطر">قطر</option>
+              <option value="طيارة">طيارة</option>
+              <option value="أتوبيس">أتوبيس</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="sceneSelect">مشهد الفيديو</label>
+          <select id="sceneSelect" class="select-box"></select>
+          <span class="meta" id="sceneMeta"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <div>
+            <div class="card-title">النهاردة في الجدول</div>
+            <div class="meta" id="todayScheduleDateLabel"></div>
+          </div>
+          <button type="button" class="btn btn-soft" data-nav="schedule">افتح الجدول</button>
+        </div>
+        <div class="mini-list" id="todaySchedulePreview"></div>
+      </div>
+
+      <div class="stats-3">
+        <div class="stat-box">
+          <div class="stat-num" id="focusTodaySessions">٠</div>
+          <div class="stat-lbl">جلسات النهاردة</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="focusTodayMinutes">٠ دقيقة</div>
+          <div class="stat-lbl">تركيز النهاردة</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num">٣ ساعات</div>
+          <div class="stat-lbl">هدف اليوم</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         الشاشة ٢: الجلسة (ملء الشاشة — الرحلة هي التايمر نفسه)
+         ======================================================================== -->
+    <section class="screen" id="screen-session">
+      <div class="session-head">
+        <div class="session-unit-title" id="sessionHeaderLabel">الحوسبة الموزعة • الفصل ١</div>
+        <div class="session-tools">
+          <button type="button" class="btn btn-soft" id="wakeLockBtn" style="display:none;">سيّب الشاشة صاحية</button>
+        </div>
+      </div>
+
+      <!-- مسرح الرحلة (فيديو + مسار رأسي + فقاعة الوقت) -->
+      <div class="journey-stage">
+        <img class="journey-poster" id="sessionPoster" alt="">
+        <video class="journey-video" id="sessionVideoBg" muted loop playsinline preload="none"></video>
+
+        <!-- بيئة بيكسل خفيفة (بديل لو الفيديو مش موجود أو الحركة متقفلة) -->
+        <svg class="journey-bg" id="journeyEnvSvg" viewBox="0 0 420 460" preserveAspectRatio="xMidYMid slice" shape-rendering="crispEdges" aria-hidden="true">
+          <rect x="0" y="0" width="420" height="460" fill="var(--stage-sky-top)"/>
+          <rect x="0" y="170" width="420" height="160" fill="var(--stage-sky-mid)" opacity="0.6"/>
+
+          <g id="envSkyLayer" opacity="0.35">
+            <rect x="260" y="28" width="16" height="16" fill="var(--stage-star)"/>
+            <rect x="265" y="28" width="13" height="13" fill="var(--stage-sky-top)"/>
+            <rect x="52" y="38" width="4" height="4" fill="var(--stage-star)"/>
+            <rect x="135" y="52" width="4" height="4" fill="var(--stage-star)"/>
+            <rect x="335" y="44" width="4" height="4" fill="var(--stage-star)"/>
+
+            <g class="anim-clouds">
+              <rect x="20" y="76" width="66" height="12" fill="var(--stage-cloud)"/>
+              <rect x="34" y="66" width="34" height="10" fill="var(--stage-cloud)"/>
+              <rect x="210" y="102" width="74" height="12" fill="var(--stage-cloud)"/>
+            </g>
+
+            <g class="anim-birds">
+              <rect x="152" y="92" width="6" height="2" fill="var(--stage-star)"/>
+              <rect x="158" y="94" width="6" height="2" fill="var(--stage-star)"/>
+              <rect x="174" y="84" width="6" height="2" fill="var(--stage-star)"/>
+              <rect x="180" y="86" width="6" height="2" fill="var(--stage-star)"/>
+            </g>
+          </g>
+
+          <g id="envStreetLayer" opacity="1">
+            <rect x="275" y="255" width="115" height="135" fill="#C98B62"/>
+            <rect x="292" y="278" width="38" height="26" fill="#8A5A34"/>
+            <rect x="297" y="283" width="28" height="16" fill="var(--stage-window)"/>
+            <rect x="342" y="283" width="24" height="18" fill="var(--stage-window)"/>
+
+            <rect x="12" y="285" width="92" height="105" fill="#B07A4E"/>
+            <rect x="28" y="305" width="24" height="20" fill="var(--stage-window)"/>
+
+            <rect x="126" y="315" width="10" height="75" fill="#8A5A34"/>
+            <rect x="104" y="302" width="54" height="14" fill="#6E9B5A"/>
+            <rect x="114" y="290" width="34" height="12" fill="#6E9B5A"/>
+
+            <rect x="0" y="390" width="420" height="70" fill="#E4C79A"/>
+            <rect x="0" y="388" width="420" height="4" fill="#2A364F"/>
+            <g class="anim-sleepers">
+              <rect x="12" y="392" width="14" height="4" fill="#8A5A34"/>
+              <rect x="60" y="392" width="14" height="4" fill="#8A5A34"/>
+              <rect x="108" y="392" width="14" height="4" fill="#8A5A34"/>
+              <rect x="156" y="392" width="14" height="4" fill="#8A5A34"/>
+              <rect x="204" y="392" width="14" height="4" fill="#8A5A34"/>
+              <rect x="252" y="392" width="14" height="4" fill="#8A5A34"/>
+              <rect x="300" y="392" width="14" height="4" fill="#8A5A34"/>
+            </g>
+          </g>
+        </svg>
+
+        <!-- المسار الرأسي + عمود النصوص الضيق غير المدوّر -->
+        <div class="journey-layer">
+          <div class="journey-info">
+            <div class="journey-dest" id="journeyToCity">بيروت</div>
+            <div class="journey-stat" id="journeyRemMin">فاضل ٥٠ دقيقة</div>
+            <div class="journey-stat" id="journeyRemKm">فاضل ٥٧٠ كم</div>
+            <div class="journey-arrived" id="journeyArrivedMsg">وصلت 🤍</div>
+          </div>
+
+          <div class="track-col">
+            <div class="city-pill" id="trackTopCity">بيروت</div>
+
+            <div class="track-line-wrap" id="trackLineWrap">
+              <div class="track-inner" id="trackInner">
+                <div class="track-rail"></div>
+                <div class="track-rail-done" id="trackRailDone"></div>
+                <div id="stationNodesLayer"></div>
+
+                <div class="vehicle-track-slot" id="vehicleTrackSlot">
+                  <div class="vehicle-mover" id="vehicleMover">
+                    <div class="vehicle-row">
+                      <div class="time-bubble" id="bubbleMinutes">٥٠</div>
+                      <div class="vehicle-box" id="vehiclePixelIcon" aria-label="المركبة"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="city-pill" id="trackBottomCity">القاهرة</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="quote-card">
+        <div class="quote-text" id="sessionQuoteText"></div>
+      </div>
+
+      <div class="confirm-strip" id="cancelConfirmStrip">
+        <span style="font-size:14px; font-weight:700;">متأكد إنك عايز تلغي الجلسة دي؟</span>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-danger" id="confirmCancelBtn">أيوه، إلغاء</button>
+          <button type="button" class="btn btn-ghost" id="dismissCancelBtn">كمّل</button>
+        </div>
+      </div>
+
+      <div class="session-actions">
+        <button type="button" class="btn" id="pauseResumeBtn">إيقاف مؤقت</button>
+        <button type="button" class="btn btn-soft" id="finishEarlyBtn">خلصت بدري</button>
+        <button type="button" class="btn btn-ghost" id="cancelSessionBtn">إلغاء</button>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         الشاشة ٣: الراحة (بعد انتهاء الجلسة)
+         ======================================================================== -->
+    <section class="screen" id="screen-break">
+      <div class="card break-card">
+        <span class="chip" id="breakArrivedBadge">وصلت بيروت 🤍</span>
+        <div class="break-clock" id="breakTimerDisplay">١٠:٠٠</div>
+        <div class="meta" id="breakSubtitle">استراحة ١٠ دقايق بعد الجلسة</div>
+      </div>
+
+      <div class="card" style="text-align:center;">
+        <div style="font-size:16px; font-weight:700;" id="breakTipText">
+          قوم اتمشّى، اشرب مياه، حط الموبايل بعيد، متفتحش سوشيال.
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-primary" id="nextSessionBtn">يلا جلسة تانية</button>
+    </section>
+
+    <!-- ========================================================================
+         الشاشة ٤: الجدول
+         ======================================================================== -->
+    <section class="screen" id="screen-schedule">
+      <div class="screen-head">
+        <h1 class="screen-title">الجدول</h1>
+        <button type="button" class="btn btn-soft" id="jumpTodayBtn">النهاردة</button>
+      </div>
+
+      <div class="card">
+        <div class="card-head" style="margin-bottom:0;">
+          <span class="card-title" id="scheduleProgressLabel">خلصت ٠ من ٣٧ وحدة</span>
+          <span class="meta" id="scheduleProgressPct">٠٪</span>
+        </div>
+        <div class="bar-track">
+          <div class="bar-fill" id="scheduleProgressBar" style="width:0%;"></div>
+        </div>
+      </div>
+
+      <div id="scheduleDaysList" style="display:flex; flex-direction:column; gap:12px;"></div>
+    </section>
+
+    <!-- ========================================================================
+         الشاشة ٥: التقدّم
+         ======================================================================== -->
+    <section class="screen" id="screen-progress">
+      <div class="screen-head">
+        <h1 class="screen-title">التقدّم</h1>
+      </div>
+
+      <div class="stats-3">
+        <div class="stat-box">
+          <div class="stat-num" id="progTodaySessions">٠</div>
+          <div class="stat-lbl">جلسات النهاردة</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="progTodayMinutes">٠</div>
+          <div class="stat-lbl">دقايق النهاردة</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-num" id="progLongestStreak">٠ أيام</div>
+          <div class="stat-lbl">أطول سلسلة</div>
+        </div>
+      </div>
+
+      <div class="card" id="backendSyncCard" style="display:none;"></div>
+
+      <div class="grid-2" id="subjectsProgressGrid"></div>
+
+      <div style="margin-top:10px;">
+        <div class="card-title" style="margin-bottom:10px;">قايمة الامتحانات (كلها من ١ لـ ٣ العصر)</div>
+        <div id="examsListContainer" style="display:flex; flex-direction:column; gap:8px;"></div>
+      </div>
+    </section>
+
+    <!-- ========================================================================
+         الشاشة ٦: إعداد الخطة ومولّد الجدول
+         ======================================================================== -->
+    <section class="screen" id="screen-setup">
+      <div class="screen-head">
+        <h1 class="screen-title">إعداد الخطة</h1>
+        <button type="button" class="btn btn-soft" id="resetSetupBtn">رجّع الخطة الأصلية</button>
+      </div>
+
+      <div class="card" id="importCard">
+        <div class="card-head">
+          <span class="card-title">استيراد جدول الامتحانات</span>
+        </div>
+        <div class="meta" style="margin-bottom:8px;">
+          الصق صفوف من الشيت (اسم المادة وتاريخ الامتحان)، أو ارفع ملف CSV. التاريخ بأي شكل: 2027-01-04 أو 4/1/2027 أو 4 يناير 2027. ولو كتبت الوحدات كمان، اكتبها كده: محاضرة ١: 1.5
+        </div>
+        <textarea id="importText" class="text-input import-text" dir="ltr" rows="5" placeholder="قواعد البيانات، 2027-01-04&#10;هندسة البرمجيات، 2027-01-09، محاضرة ١: 1.5، محاضرة ٢: 1.5&#10;بحوث العمليات 2027-01-13"></textarea>
+        <div class="import-actions">
+          <label class="btn btn-soft">ارفع CSV<input type="file" id="importFile" accept=".csv,.txt,text/csv,text/plain" hidden></label>
+          <button type="button" class="btn btn-primary" id="importParseBtn">اقرا اللي لصقته</button>
+        </div>
+        <div id="importPreview"></div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <label class="field-label" for="setupStartDate">أول يوم في الخطة</label>
+          <input type="date" id="setupStartDate" class="text-input">
+        </div>
+        <div class="meta">الجدول بيتولّد من اليوم ده لحد آخر امتحان، وبيسيب اليوم اللي قبل كل امتحان للمراجعة.</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">المواد والامتحانات</span>
+          <button type="button" class="btn btn-soft" id="addSubjectBtn">أضف مادة</button>
+        </div>
+        <div id="setupSubjects"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title" style="margin-bottom:6px;">ساعاتك في اليوم</div>
+        <div class="meta" style="margin-bottom:10px;">لو عندك كلية أو جيم، علّم على اليوم وسيبه صفر.</div>
+        <div id="setupWeek"></div>
+      </div>
+
+      <div class="setup-msg" id="setupMsg"></div>
+
+      <button type="button" class="btn btn-primary" id="generateBtn">ولّد الجدول</button>
+    </section>
+
+    <!-- ========================================================================
+         الشاشة ٧: استوديو المشاهد (ترفع كليب من الموبايل وتشوفه على طول)
+         ======================================================================== -->
+    <section class="screen" id="screen-studio">
+      <div class="screen-head">
+        <h1 class="screen-title">المشاهد</h1>
+      </div>
+      <div class="card">
+        <div class="meta">
+          ارفع كليب من موبايلك لأي مشهد، وبيتخزن على الجهاز ده وبيشتغل في الجلسة الجاية من غير ما تلمس كود.
+          لو في ملف مدمج في الموقع، اللي بترفعه هو اللي بيشتغل.
+        </div>
+      </div>
+      <div id="studioList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      <div class="setup-msg" id="studioMsg"></div>
+    </section>
+
+  </main>
+
+  <!-- شيت محتوى الوحدة -->
+  <div class="sheet" id="unitSheet" role="dialog" aria-modal="true" aria-label="محتوى الوحدة">
+    <div class="sheet-panel">
+      <div class="sheet-head">
+        <span class="card-title" id="unitSheetTitle"></span>
+        <button type="button" class="btn btn-ghost" id="unitSheetClose">قفل</button>
+      </div>
+      <div class="sheet-body" id="unitSheetBody"></div>
+    </div>
+  </div>
+
+  <!-- شريط التنقل السفلي الثابت -->
+  <div class="bottom-nav-wrap">
+    <div class="neon-line"></div>
+    <nav class="bottom-nav" aria-label="التنقل الرئيسي">
+      <button type="button" class="nav-btn is-active" data-nav="focus">التركيز</button>
+      <button type="button" class="nav-btn" data-nav="schedule">الجدول</button>
+      <button type="button" class="nav-btn" data-nav="progress">التقدّم</button>
+      <button type="button" class="nav-btn" data-nav="setup">الإعداد</button>
+      <button type="button" class="nav-btn" data-nav="studio">المشاهد</button>
+    </nav>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

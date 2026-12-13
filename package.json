@@ -1,0 +1,10 @@
+{
+  "name": "study-journey",
+  "version": "2.0.0",
+  "description": "رحلة المذاكرة — موقع مذاكرة بتايمر على شكل رحلة + سيرفر Node.js للمزامنة",
+  "main": "server/server.js",
+  "scripts": { "start": "node server/server.js" },
+  "engines": { "node": ">=16" },
+  "license": "MIT",
+  "private": true
+}
