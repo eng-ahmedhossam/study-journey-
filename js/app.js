@@ -29,6 +29,7 @@
   function isoOf(d) { return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate()); }
   function localISO(d) { return isoOf(d) + "T" + pad2(d.getHours()) + ":" + pad2(d.getMinutes()) + ":" + pad2(d.getSeconds()); }
   function getTodayIso() { return isoOf(new Date()); }
+  const DEFAULT_START = "2026-12-14";
   function parseIsoLocal(isoStr) {
     const parts = String(isoStr).split("-").map(Number);
     return new Date(parts[0], parts[1] - 1, parts[2], 0, 0, 0, 0);
@@ -206,7 +207,7 @@
     if (screenId === "focus") renderFocusScreen();
     if (screenId === "schedule") renderScheduleScreen();
     if (screenId === "progress") renderProgressScreen();
-    if (screenId === "setup") renderSetupScreen();
+    if (screenId === "setup") { renderSetupScreen(); if (typeof updateAiUi === "function") updateAiUi(); }
     if (screenId === "studio") renderStudioScreen();
     window.scrollTo(0, 0);
   }
@@ -315,7 +316,7 @@
     const u = info.unit;
     const kindClass = u.kind === "مراجعة" ? "chip" : "chip chip-new";
     row.innerHTML =
-      '<span class="' + kindClass + '">' + u.kind + "</span>" +
+      '<span class="' + kindClass + '">' + esc(u.kind) + "</span>" +
       '<span class="chip chip-muted">' + toArDigits(u.hours) + " ساعة</span>" +
       (isUnitComplete(u.id) ? '<span class="chip">خلصتها ✓</span>' : "");
   }
@@ -409,7 +410,7 @@
         previewBox.innerHTML = '<div class="mini-row"><span>يوم راحة واستعادة نشاط</span><span class="chip">بافر</span></div>';
       } else if (dayEntry.exam) {
         const exSubj = subjectIndex[dayEntry.exam];
-        previewBox.innerHTML = '<div class="mini-row"><span>امتحان ' + (exSubj ? exSubj.name : "") + '</span><span class="chip chip-new">١ – ٣ العصر</span></div>';
+        previewBox.innerHTML = '<div class="mini-row"><span>امتحان ' + esc(exSubj ? exSubj.name : "") + '</span><span class="chip chip-new">١ – ٣ العصر</span></div>';
       } else if (dayEntry.task) {
         previewBox.innerHTML = '<div class="mini-row"><span>' + esc(dayEntry.task) + '</span><span class="chip chip-muted">' + toArDigits(dayEntry.hours) + " س</span></div>";
       } else {
@@ -418,8 +419,8 @@
           if (!info) return;
           const row = document.createElement("div");
           row.className = "mini-row";
-          const partTxt = it.part ? " (" + it.part + ")" : "";
-          row.innerHTML = "<span>" + info.subject.name + " • " + info.unit.name + partTxt + "</span>" +
+          const partTxt = it.part ? " (" + esc(it.part) + ")" : "";
+          row.innerHTML = "<span>" + esc(info.subject.name) + " • " + esc(info.unit.name) + partTxt + "</span>" +
             '<span class="chip ' + (info.unit.kind === "مراجعة" ? "" : "chip-new") + '">' + toArDigits(it.h) + " س</span>";
           previewBox.appendChild(row);
         });
@@ -496,6 +497,10 @@
         videoSceneId = "local:" + sc.id;
         sessionVideoBg.innerHTML = "";
         sessionVideoBg.src = local.url;
+        if (local.poster && typeof showPoster === "function") {
+          const pEl = document.querySelector(".journey-poster");
+          if (pEl) pEl.setAttribute("src", local.poster);
+        }
         sessionVideoBg.load();
       }
     } else if (videoSceneId !== sc.id) {
@@ -878,9 +883,9 @@
         "</span>" +
       "</button>" +
       '<div style="flex:1; min-width:0;">' +
-        '<div style="font-size:15px; font-weight:700;' + (isDone ? " text-decoration:line-through; color:var(--ink-2);" : "") + '">' + titleText + "</div>" +
+        '<div style="font-size:15px; font-weight:700;' + (isDone ? " text-decoration:line-through; color:var(--ink-2);" : "") + '">' + esc(titleText) + "</div>" +
         '<div class="chip-row">' +
-          '<span class="chip ' + (kindLabel === "مراجعة" ? "" : "chip-new") + '">' + kindLabel + "</span>" +
+          '<span class="chip ' + (kindLabel === "مراجعة" ? "" : "chip-new") + '">' + esc(kindLabel) + "</span>" +
           '<span class="meta">' + hoursLabel + "</span>" +
         "</div>" +
       "</div>";
@@ -921,11 +926,31 @@
     return sel;
   }
 
+  function renderTodayGoal() {
+    const el = document.getElementById("todayGoal");
+    if (!el) return;
+    const today = getTodayIso();
+    const day = (typeof SCHEDULE !== "undefined" ? SCHEDULE : []).filter(function (d) { return d.date === today; })[0];
+    if (!day) {
+      const first = (typeof SCHEDULE !== "undefined" && SCHEDULE[0]) ? SCHEDULE[0].date : "";
+      el.textContent = first && first > today ? "الخطة تبدأ " + formatArabicDate(first, (SCHEDULE[0] || {}).day) : "يوم راحة";
+      return;
+    }
+    const hours = Number(day.hours) || 0;
+    el.textContent = hours > 0 ? toArDigits(hours) + " ساعات" : "يوم راحة";
+  }
+
   function renderScheduleScreen() {
-    const totalUnits = Object.keys(unitIndex).length;
-    const doneCount = Object.keys(unitIndex).filter(function (uid) { return isUnitComplete(uid); }).length;
+    const scheduledUnits = {};
+    (typeof SCHEDULE !== "undefined" ? SCHEDULE : []).forEach(function (d) {
+      (d.items || []).forEach(function (it) { if (it && it.u) scheduledUnits[it.u] = true; });
+    });
+    const unitIds = Object.keys(scheduledUnits).filter(function (uid) { return unitIndex[uid]; });
+    const totalUnits = unitIds.length;
+    const doneCount = unitIds.filter(function (uid) { return isUnitComplete(uid); }).length;
     const pct = totalUnits > 0 ? Math.round((doneCount / totalUnits) * 100) : 0;
 
+    renderTodayGoal();
     document.getElementById("scheduleProgressLabel").textContent =
       "خلصت " + toArDigits(doneCount) + " من " + toArDigits(totalUnits) + " وحدة";
     document.getElementById("scheduleProgressPct").textContent = toArDigits(pct) + "٪";
@@ -1113,7 +1138,7 @@
      ======================================================================== */
   function defaultSetup() {
     return {
-      startDate: getTodayIso(),
+      startDate: DEFAULT_START,
       week: [3, 3, 3, 3, 3, 2, 3],
       blocked: [false, false, false, false, false, false, false],
       subjects: DATA.subjects.map(function (s) {
@@ -1131,7 +1156,7 @@
     if (saved && Array.isArray(saved.subjects) && saved.subjects.length) {
       saved.week = Array.isArray(saved.week) && saved.week.length === 7 ? saved.week : [3, 3, 3, 3, 3, 2, 3];
       saved.blocked = Array.isArray(saved.blocked) && saved.blocked.length === 7 ? saved.blocked : [false, false, false, false, false, false, false];
-      if (!saved.startDate) saved.startDate = getTodayIso();
+      if (!saved.startDate) saved.startDate = DEFAULT_START;
       return saved;
     }
     return defaultSetup();
@@ -1207,7 +1232,7 @@
   }
 
   document.getElementById("setupStartDate").addEventListener("change", function () {
-    setupDraft.startDate = this.value || getTodayIso();
+    setupDraft.startDate = this.value || DEFAULT_START;
     saveSetupDraft();
   });
 
@@ -1286,6 +1311,8 @@
     setupDraft = defaultSetup();
     saveSetupDraft();
     renderSetupScreen();
+    populateSelectors();
+    showPlanWarnings([]);
     setupMsg("رجعت الخطة الأصلية اللي جاهزة.", false);
   });
 
@@ -1322,7 +1349,7 @@
 
     if (!subjects.length) return { subjects: [], schedule: [], warnings: warnings.concat(["مفيش مواد صالحة، مش هقدر أولّد."]) };
 
-    const startIso = setup.startDate || getTodayIso();
+    const startIso = setup.startDate || DEFAULT_START;
     const lastExam = subjects.reduce(function (m, s) { return s.examDate > m ? s.examDate : m; }, startIso);
     const examByDate = {};
     subjects.forEach(function (s) {
@@ -1441,6 +1468,21 @@
     return { subjects: subjects, schedule: schedule, warnings: warnings };
   }
 
+  function showPlanWarnings(warnings) {
+    let box = document.getElementById("planWarnings");
+    if (!box) {
+      const host = document.getElementById("screen-focus");
+      if (!host) return;
+      box = document.createElement("div");
+      box.id = "planWarnings";
+      box.className = "plan-warnings";
+      host.insertBefore(box, host.firstChild);
+    }
+    if (!warnings || !warnings.length) { box.innerHTML = ""; box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = "<b>خد بالك من الخطة:</b><ul>" + warnings.map(function (w) { return "<li>" + esc(w) + "</li>"; }).join("") + "</ul>";
+  }
+
   function generateFromDraft() {
     const out = buildPlanFromSetup(setupDraft);
     if (!out.schedule.length) {
@@ -1456,7 +1498,9 @@
     if (!unitIndex[state.prefs.selectedUnit]) state.prefs.selectedUnit = DATA.subjects[0].units[0].id;
     saveState();
 
+    populateSelectors();
     setupMsg(out.warnings.length ? out.warnings.join(" ") : "", out.warnings.length > 0);
+    showPlanWarnings(out.warnings);
     showScreen("focus");
     return true;
   }
@@ -1587,6 +1631,12 @@
     let html = '<div class="import-preview">';
     html += '<div class="meta">قريت ' + toArDigits(parsed.rows.length) + " مادة" +
       (parsed.errors.length ? "، و" + toArDigits(parsed.errors.length) + " صف مفهمتوش" : "") + "</div>";
+    if (parsed.note) html += '<div class="meta" style="color:var(--accent);">' + esc(parsed.note) + "</div>";
+    if (parsed.notes && parsed.notes.length) {
+      html += '<div class="import-bad"><b>اللي مش موجود في الملفات:</b><ul>';
+      parsed.notes.forEach(function (n) { html += "<li>" + esc(n) + "</li>"; });
+      html += "</ul></div>";
+    }
     parsed.rows.forEach(function (r) {
       const unitsTxt = r.units.length ? toArDigits(r.units.length) + " وحدة" : "من غير وحدات (هتتحسب ٦ ساعات)";
       html += '<div class="import-row"><span class="imp-name">' + esc(r.name) + "</span>" +
@@ -1661,6 +1711,1075 @@
     reader.readAsArrayBuffer(file);
     e.target.value = "";
   });
+
+  /* ========================================================================
+     استيراد بصورة عن طريق Gemini بمفتاح المستخدم نفسه
+     - المفتاح بيتخزن في localStorage على جهازه بس.
+     - بيتبعت لجوجل (generativelanguage.googleapis.com) وقت قراءة الصورة وبس.
+     - مفيش مفتاح في الكود، ومفيش سيرفر وسيط، ومفيش تسجيل للمفتاح في أي مكان.
+     ======================================================================== */
+  const AI_KEYS_STORE = "sj_gemini_keys_v1";
+  const AI_OLD_KEY_STORE = "sj_gemini_key_v1";
+  const AI_MODEL_STORE = "sj_gemini_model_v1";
+  const AI_ACTIVE_STORE = "sj_gemini_active_v1";
+  const AI_MODELS = ["gemini-flash-latest", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+  const AI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/";
+  const AI_MAX_INLINE = 18 * 1024 * 1024;
+  let aiFiles = [];
+
+  function aiKeys() {
+    let list = [];
+    try {
+      const raw = localStorage.getItem(AI_KEYS_STORE);
+      list = raw ? JSON.parse(raw) : [];
+    } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    if (!list.length) {
+      let old = "";
+      try { old = localStorage.getItem(AI_OLD_KEY_STORE) || ""; } catch (e) {}
+      if (old) {
+        list = [{ id: "k1", key: old }];
+        try { localStorage.setItem(AI_KEYS_STORE, JSON.stringify(list)); localStorage.removeItem(AI_OLD_KEY_STORE); } catch (e) {}
+      }
+    }
+    return list.filter(function (k) { return k && k.key; });
+  }
+
+  function aiSaveKeys(list) {
+    try { localStorage.setItem(AI_KEYS_STORE, JSON.stringify(list)); } catch (e) {}
+  }
+
+  function aiActiveId() {
+    try { return localStorage.getItem(AI_ACTIVE_STORE) || ""; } catch (e) { return ""; }
+  }
+
+  function aiSetActive(id) {
+    try { localStorage.setItem(AI_ACTIVE_STORE, id); } catch (e) {}
+  }
+
+  function aiKeyLabel(entry, index) {
+    const tail = String(entry && entry.key ? entry.key : "").slice(-4);
+    return "مفتاح " + toArDigits(index + 1) + (tail ? " (…" + tail + ")" : "");
+  }
+
+  function aiSetStatus(elId, text, isError) {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.className = "ai-status" + (text ? " is-shown" : "") + (isError ? " is-error" : "");
+    el.textContent = text || "";
+  }
+
+  function aiRenderKeyList() {
+    const box = document.getElementById("aiKeyList");
+    const state = document.getElementById("aiKeyState");
+    const keys = aiKeys();
+    if (state) {
+      state.textContent = keys.length
+        ? (keys.length === 1 ? "فيه مفتاح محفوظ" : toArDigits(keys.length) + " مفاتيح محفوظة")
+        : "مش محفوظ";
+    }
+    if (!box) return;
+    box.innerHTML = keys.map(function (k, i) {
+      const active = aiActiveId() === k.id ? " · شغال دلوقتي" : "";
+      return '<div class="key-row"><span>' + esc(aiKeyLabel(k, i)) + active + "</span>" +
+        '<button type="button" class="btn btn-ghost key-del" data-key-id="' + esc(k.id) + '">امسح</button></div>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".key-del"), function (btn) {
+      btn.addEventListener("click", function () {
+        const id = btn.getAttribute("data-key-id");
+        aiSaveKeys(aiKeys().filter(function (k) { return k.id !== id; }));
+        if (aiActiveId() === id) aiSetActive("");
+        aiRenderKeyList();
+        updateAiUi();
+      });
+    });
+  }
+
+  function updateAiUi() {
+    const keys = aiKeys();
+    const btn = document.getElementById("aiReadBtn");
+    const ready = keys.length > 0 && (aiFiles.length > 0 || (document.getElementById("aiText") && document.getElementById("aiText").value.trim()));
+    if (btn) btn.disabled = !ready;
+    if (!keys.length) {
+      aiSetStatus("aiStatus", "", false);
+      const state = document.getElementById("aiKeyState");
+      if (state) state.textContent = "مش محفوظ";
+    }
+    aiRenderKeyList();
+  }
+
+  function aiRenderFileList() {
+    const box = document.getElementById("aiFileList");
+    if (!box) return;
+    box.innerHTML = aiFiles.map(function (f, i) {
+      const kb = Math.max(1, Math.round(f.file.size / 1024));
+      return '<div class="file-row"><span class="file-name">' + esc(f.file.name) + "</span>" +
+        '<span class="file-size">' + toArDigits(kb) + " ك.ب</span>" +
+        '<button type="button" class="btn btn-ghost file-del" data-idx="' + i + '">شيل</button></div>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".file-del"), function (btn) {
+      btn.addEventListener("click", function () {
+        aiFiles.splice(Number(btn.getAttribute("data-idx")), 1);
+        aiRenderFileList();
+        updateAiUi();
+      });
+    });
+  }
+
+  function aiNormalizeDate(value) {
+    let s = normalizeDigits(String(value == null ? "" : value)).trim();
+    if (!s) return "";
+    let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/);
+    if (m) return m[1] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[3]).slice(-2);
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/);
+    if (m) return m[3] + "-" + ("0" + m[2]).slice(-2) + "-" + ("0" + m[1]).slice(-2);
+    const d = new Date(s);
+    if (!isNaN(d.getTime())) {
+      return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+    }
+    return "";
+  }
+
+  function aiToParsed(data) {
+    const rows = [], errors = [], seen = {};
+    const list = data && Array.isArray(data.subjects) ? data.subjects : [];
+    list.forEach(function (item, i) {
+      const name = String((item && item.name) || "").replace(/\s+/g, " ").trim();
+      const iso = aiNormalizeDate(item && item.exam_date);
+      if (!name) { errors.push({ line: i + 1, raw: "مادة من غير اسم", reason: "مفيش اسم مادة" }); return; }
+      if (!iso) { errors.push({ line: i + 1, raw: name, reason: "تاريخ الامتحان مش موجود في اللي بعتّه — ضيفه من الإعدادات المتقدمة" }); return; }
+      const key = name.toLowerCase();
+      if (seen[key]) { errors.push({ line: i + 1, raw: name, reason: "المادة دي متكررة، سيبت الأولى" }); return; }
+      seen[key] = true;
+      const units = (Array.isArray(item.units) ? item.units : []).map(function (u) {
+        const hours = Number(u && u.hours);
+        return {
+          name: String((u && u.name) || "").trim() || "محاضرة",
+          hours: isFinite(hours) && hours > 0 ? Math.min(12, Math.max(0.5, hours)) : 1
+        };
+      });
+      rows.push({ name: name, examDate: iso, units: units });
+    });
+    const notes = (data && Array.isArray(data.notes) ? data.notes : []).map(function (n) { return String(n || "").trim(); }).filter(Boolean);
+    return {
+      rows: rows,
+      errors: errors,
+      notes: notes,
+      note: "القراءة دي جاية من الملفات اللي بعتها. راجعها كويس قبل ما تأكد."
+    };
+  }
+
+  function aiImagePart(file) {
+    return new Promise(function (resolve, reject) {
+      if (!/^image\//.test(file.type)) { reject(new Error("الملف «" + file.name + "» نوعه مش مدعوم لسه. ارفع صور دلوقتي، وباقي الأنواع جاية في التحديث الجاي.")); return; }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () {
+        try {
+          const max = 1400;
+          const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          const scale = Math.min(1, max / Math.max(w, h));
+          const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = cw; canvas.height = ch;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, cw, ch);
+          ctx.drawImage(img, 0, 0, cw, ch);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.86);
+          URL.revokeObjectURL(url);
+          resolve({ mime_type: "image/jpeg", data: String(dataUrl).split(",")[1] || "" });
+        } catch (e) { URL.revokeObjectURL(url); reject(new Error("مقدرتش أجهّز الصورة «" + file.name + "».")); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("المتصفح مقدرش يفتح «" + file.name + "». جرب JPEG أو PNG.")); };
+      img.src = url;
+    });
+  }
+
+  function aiReadFileAsText(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () { resolve(String(reader.result || "")); };
+      reader.onerror = function () { reject(new Error("مقدرتش أقرا «" + file.name + "».")); };
+      reader.readAsText(file, "utf-8");
+    });
+  }
+
+  function aiReadFileAsBase64(file) {
+    return new Promise(function (resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function () {
+        const s = String(reader.result || "");
+        resolve(s.indexOf(",") >= 0 ? s.split(",")[1] : s);
+      };
+      reader.onerror = function () { reject(new Error("مقدرتش أقرا «" + file.name + "».")); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function aiUnzip(buffer) {
+    const u8 = new Uint8Array(buffer);
+    const dv = new DataView(buffer);
+    let eocd = -1;
+    for (let i = u8.length - 22; i >= 0 && i >= u8.length - 66000; i--) {
+      if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("zip");
+    const count = dv.getUint16(eocd + 10, true);
+    let off = dv.getUint32(eocd + 16, true);
+    const files = {};
+    for (let i = 0; i < count; i++) {
+      if (dv.getUint32(off, true) !== 0x02014b50) break;
+      const method = dv.getUint16(off + 10, true);
+      const compSize = dv.getUint32(off + 20, true);
+      const nameLen = dv.getUint16(off + 28, true);
+      const extraLen = dv.getUint16(off + 30, true);
+      const commentLen = dv.getUint16(off + 32, true);
+      const localOff = dv.getUint32(off + 42, true);
+      const name = new TextDecoder("utf-8").decode(u8.subarray(off + 46, off + 46 + nameLen));
+      const lNameLen = dv.getUint16(localOff + 26, true);
+      const lExtraLen = dv.getUint16(localOff + 28, true);
+      const dataStart = localOff + 30 + lNameLen + lExtraLen;
+      files[name] = { method: method, data: u8.subarray(dataStart, dataStart + compSize) };
+      off += 46 + nameLen + extraLen + commentLen;
+    }
+    return files;
+  }
+
+  async function aiEntryText(entry) {
+    if (!entry) return "";
+    if (entry.method === 0) return new TextDecoder("utf-8").decode(entry.data);
+    if (typeof DecompressionStream === "undefined") throw new Error("المتصفح ده قديم ومش قادر يفك الملف. جرب تحدّثه أو حوّل الملف PDF.");
+    const stream = new Blob([entry.data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(stream).text();
+  }
+
+  function aiXmlToText(xml, breaks) {
+    let s = String(xml || "");
+    (breaks || []).forEach(function (tag) { s = s.split(tag).join("\n"); });
+    s = s.replace(/<[^>]+>/g, " ");
+    s = s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'");
+    return s.replace(/[ \t]+/g, " ").replace(/\n\s*\n+/g, "\n").trim();
+  }
+
+  async function aiDocxText(buffer) {
+    const files = await aiUnzip(buffer);
+    const xml = await aiEntryText(files["word/document.xml"]);
+    return aiXmlToText(xml, ["</w:p>", "</w:tr>"]);
+  }
+
+  async function aiPptxText(buffer) {
+    const files = await aiUnzip(buffer);
+    const names = Object.keys(files).filter(function (n) { return /^ppt\/slides\/slide\d+\.xml$/.test(n); })
+      .sort(function (a, b) { return Number(a.replace(/\D+/g, "")) - Number(b.replace(/\D+/g, "")); });
+    const out = [];
+    for (let i = 0; i < names.length; i++) {
+      const xml = await aiEntryText(files[names[i]]);
+      const runs = (xml.match(/<a:t>[\s\S]*?<\/a:t>/g) || []).map(function (t) { return aiXmlToText(t); }).filter(Boolean);
+      if (runs.length) out.push("سلايد " + (i + 1) + ": " + runs.join(" | "));
+    }
+    return out.join("\n");
+  }
+
+  async function aiXlsxText(buffer) {
+    const files = await aiUnzip(buffer);
+    let shared = [];
+    if (files["xl/sharedStrings.xml"]) {
+      const sx = await aiEntryText(files["xl/sharedStrings.xml"]);
+      shared = (sx.match(/<si>[\s\S]*?<\/si>/g) || []).map(function (si) { return aiXmlToText(si); });
+    }
+    const sheets = Object.keys(files).filter(function (n) { return /^xl\/worksheets\/sheet\d+\.xml$/.test(n); }).sort();
+    const out = [];
+    for (let i = 0; i < sheets.length && i < 6; i++) {
+      const xml = await aiEntryText(files[sheets[i]]);
+      const rows = xml.match(/<row[\s\S]*?<\/row>/g) || [];
+      out.push("شيت " + (i + 1) + ":");
+      rows.slice(0, 300).forEach(function (row) {
+        const cells = row.match(/<c[^>]*>[\s\S]*?<\/c>/g) || [];
+        const vals = cells.map(function (c) {
+          const isStr = /t="s"/.test(c);
+          const v = c.match(/<v>([\s\S]*?)<\/v>/);
+          const inline = c.match(/<is>[\s\S]*?<\/is>/);
+          if (inline) return aiXmlToText(inline[0]);
+          if (!v) return "";
+          const raw = aiXmlToText(v[1]);
+          if (isStr) { const idx = Number(raw); return shared[idx] != null ? shared[idx] : ""; }
+          return raw;
+        }).filter(function (x) { return x; });
+        if (vals.length) out.push(vals.join(" | "));
+      });
+    }
+    return out.join("\n");
+  }
+
+  function aiExt(name) {
+    const m = String(name || "").toLowerCase().match(/\.([a-z0-9]+)$/);
+    return m ? m[1] : "";
+  }
+
+  async function aiFileParts(file) {
+    const ext = aiExt(file.name);
+    const type = String(file.type || "").toLowerCase();
+
+    if (/^image\//.test(type) || /^(png|jpg|jpeg|webp|heic|heif|gif)$/.test(ext)) {
+      const part = await aiImagePart(file);
+      return [{ inline_data: part, kind: "inline" }];
+    }
+    if (type === "application/pdf" || ext === "pdf") {
+      const data = await aiReadFileAsBase64(file);
+      return [{ inline_data: { mime_type: "application/pdf", data: data }, kind: "inline" }];
+    }
+    if (/^audio\//.test(type) || /^(mp3|wav|m4a|aac|ogg|flac|opus|webm)$/.test(ext) && /^audio\//.test(type)) {
+      const data = await aiReadFileAsBase64(file);
+      return [{ inline_data: { mime_type: type || "audio/mp3", data: data }, kind: "inline" }];
+    }
+    if (/^video\//.test(type)) {
+      const data = await aiReadFileAsBase64(file);
+      return [{ inline_data: { mime_type: type || "video/mp4", data: data }, kind: "inline" }];
+    }
+    if (/^text\//.test(type) || /^(txt|md|csv|tsv|json)$/.test(ext)) {
+      const text = await aiReadFileAsText(file);
+      return [{ text: "محتوى الملف " + file.name + ":\n" + text.slice(0, 40000), kind: "text" }];
+    }
+    if (ext === "docx") {
+      const text = await aiDocxText(await file.arrayBuffer());
+      return [{ text: "محتوى مستخرج من ملف Word «" + file.name + "»:\n" + text.slice(0, 40000), kind: "text" }];
+    }
+    if (ext === "xlsx") {
+      const text = await aiXlsxText(await file.arrayBuffer());
+      return [{ text: "محتوى مستخرج من ملف Excel «" + file.name + "»:\n" + text.slice(0, 40000), kind: "text" }];
+    }
+    if (ext === "pptx") {
+      const text = await aiPptxText(await file.arrayBuffer());
+      return [{ text: "محتوى مستخرج من ملف PowerPoint «" + file.name + "»:\n" + text.slice(0, 40000), kind: "text" }];
+    }
+    if (/^(doc|xls|ppt)$/.test(ext)) {
+      throw new Error("«" + file.name + "» من نوع Office القديم ومقدرتش أقراه. افتحه واعمله Save As بصيغة PDF أو " + ext + "x وارفعه تاني.");
+    }
+    throw new Error("نوع الملف «" + file.name + "» مش مدعوم. المدعوم: صور، PDF، Word، Excel، PowerPoint، صوت، فيديو، أو نص.");
+  }
+
+  function aiErrorDetail(body) {
+    try { const p = JSON.parse(body); return (p && p.error && p.error.message) || ""; } catch (e) { return ""; }
+  }
+
+  function aiTextFrom(data) {
+    if (data && data.promptFeedback && data.promptFeedback.blockReason) {
+      throw new Error("جوجل رفضت المحتوى (فلتر محتوى). جرب ملف تاني أو استخدم اللصق.");
+    }
+    const cand = data && data.candidates && data.candidates[0];
+    if (!cand) throw new Error("جوجل رجّعت رد فاضي. جرب تاني.");
+    if (cand.finishReason && /SAFETY|BLOCK/i.test(cand.finishReason)) {
+      throw new Error("جوجل رفضت المحتوى (فلتر محتوى). جرب ملف تاني أو استخدم اللصق.");
+    }
+    const parts = (cand.content && cand.content.parts) || [];
+    return parts.map(function (p) { return p && p.text ? p.text : ""; }).join("").trim();
+  }
+
+  function aiModelId(name) { return String(name || "").replace(/^models\//, ""); }
+
+  function aiModelScore(name) {
+    const id = String(name || "").toLowerCase();
+    let score = 0;
+    if (id.indexOf("flash-lite") >= 0) score += 40;
+    else if (id.indexOf("flash") >= 0) score += 30;
+    else if (id.indexOf("pro") >= 0) score += 10;
+    if (id.indexOf("latest") >= 0) score += 5;
+    const ver = id.match(/gemini-(\d+)(?:\.(\d+))?/);
+    if (ver) score += Math.min(20, Number(ver[1]) * 4 + Number(ver[2] || 0));
+    return score;
+  }
+
+  function aiLooksUsable(name) {
+    const id = String(name || "").toLowerCase();
+    if (!id) return false;
+    return !/(embedding|embed|aqa|tts|image-generation|image-preview|veo|imagen|live|native-audio)/.test(id);
+  }
+
+  async function aiListModels(key) {
+    let res;
+    try {
+      res = await fetch(AI_ENDPOINT.replace("/models/", "/models") + "?pageSize=200", { method: "GET", headers: { Accept: "application/json", "x-goog-api-key": key } });
+    } catch (e) {
+      throw new Error("مفيش اتصال بالنت، أو المتصفح منع الطلب. اتأكد من النت وجرب تاني.");
+    }
+    if (!res.ok) {
+      const body = await res.text().catch(function () { return ""; });
+      const detail = aiErrorDetail(body);
+      const hay = (detail + " " + body).toLowerCase();
+      if (res.status === 400 && /api key|api_key_invalid|invalid/.test(hay)) throw new Error("المفتاح مش صح");
+      if (res.status === 401 || res.status === 403) throw new Error("المفتاح مرفوض من جوجل");
+      if (res.status === 429) throw new Error("خلصت حصة المفتاح (429)");
+      throw new Error("مقدرتش أجيب قايمة الموديلات (" + res.status + ")");
+    }
+    const data = await res.json().catch(function () { return null; });
+    return ((data && data.models) || [])
+      .filter(function (m) {
+        const methods = m.supportedGenerationMethods || m.supported_generation_methods || [];
+        return methods.indexOf("generateContent") >= 0 && aiLooksUsable(m.name);
+      })
+      .map(function (m) { return aiModelId(m.name); })
+      .sort(function (a, b) { return aiModelScore(b) - aiModelScore(a); });
+  }
+
+  function aiLocalCandidates() {
+    const out = [];
+    function push(id) { const c = aiModelId(id).trim(); if (c && out.indexOf(c) < 0) out.push(c); }
+    push(AI_MODELS[0]);
+    let cached = "";
+    try { cached = localStorage.getItem(AI_MODEL_STORE) || ""; } catch (e) {}
+    if (cached) push(cached);
+    AI_MODELS.slice(1).forEach(push);
+    return out;
+  }
+
+  async function aiGenerate(key, model, parts, prompt, schema) {
+    let res;
+    try {
+      res = await fetch(AI_ENDPOINT + model + ":generateContent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }].concat(parts) }],
+          generationConfig: schema
+            ? { temperature: 0, response_mime_type: "application/json", response_schema: schema }
+            : { temperature: 0.4 }
+        })
+      });
+    } catch (e) {
+      throw new Error("مفيش اتصال بالنت، أو المتصفح منع الطلب.");
+    }
+    if (res.ok) {
+      const data = await res.json().catch(function () { return null; });
+      const text = aiTextFrom(data);
+      if (!text) throw new Error("جوجل رجّعت رد فاضي. جرب تاني.");
+      if (!schema) return { __text: text };
+      let out = null;
+      try { out = JSON.parse(text); } catch (e) {
+        const m = text.match(/\{[\s\S]*\}/);
+        if (m) { try { out = JSON.parse(m[0]); } catch (e2) { out = null; } }
+      }
+      if (!out) throw new Error("الرد اللي رجع من جوجل مش مفهوم. جرب تاني.");
+      return out;
+    }
+    const body = await res.text().catch(function () { return ""; });
+    const detail = aiErrorDetail(body);
+    const hay = (detail + " " + body).toLowerCase();
+    if (res.status === 404 || /not found|not supported|unsupported model/.test(hay)) {
+      const e = new Error("model-missing"); e.modelMissing = true; throw e;
+    }
+    if (res.status === 400 && /api key|api_key_invalid|invalid api key/.test(hay)) throw new Error("المفتاح مش صح");
+    if (res.status === 401 || res.status === 403) throw new Error("المفتاح مرفوض من جوجل");
+    if (res.status === 429) throw new Error("خلصت حصة المفتاح (429)");
+    if (res.status === 400) throw new Error("جوجل رفضت الطلب (٤٠٠)" + (detail ? ": " + detail.slice(0, 120) : ""));
+    if (res.status >= 500) throw new Error("سيرفر جوجل مش متاح دلوقتي (" + res.status + ")");
+    throw new Error("جوجل رفضت الطلب (" + res.status + ")");
+  }
+
+  async function aiAskOneKey(key, parts, prompt, schema) {
+    const tried = [];
+    async function attempt(models) {
+      for (let i = 0; i < models.length; i++) {
+        const model = models[i];
+        if (tried.indexOf(model) >= 0) continue;
+        tried.push(model);
+        try {
+          const out = await aiGenerate(key, model, parts, prompt, schema);
+          try { localStorage.setItem(AI_MODEL_STORE, model); } catch (e) {}
+          return out;
+        } catch (err) {
+          if (err && err.modelMissing) continue;
+          throw err;
+        }
+      }
+      return null;
+    }
+    const first = await attempt(aiLocalCandidates());
+    if (first) return first;
+    let listed = [];
+    try { listed = await aiListModels(key); } catch (err) {
+      if (err && /المفتاح|حصة/.test(err.message || "")) throw err;
+    }
+    const second = await attempt(listed);
+    if (second) return second;
+    throw new Error("مفيش موديل متاح (جرّبت: " + tried.join(", ") + ")");
+  }
+
+  async function aiAskAllKeys(parts, prompt, schema) {
+    const keys = aiKeys();
+    if (!keys.length) throw new Error("مفيش مفتاح محفوظ. حط مفتاح Gemini الأول من زرار «مفتاح Gemini».");
+    const fails = [];
+    const ordered = keys.slice().sort(function (a, b) {
+      if (a.id === aiActiveId()) return -1;
+      if (b.id === aiActiveId()) return 1;
+      return 0;
+    });
+    for (let i = 0; i < ordered.length; i++) {
+      const entry = ordered[i];
+      const label = aiKeyLabel(entry, keys.indexOf(entry));
+      aiSetStatus("aiStatus", "بقرا الملفات… (" + label + ")", false);
+      try {
+        const out = await aiAskOneKey(entry.key, parts, prompt, schema);
+        aiSetActive(entry.id);
+        aiRenderKeyList();
+        return out;
+      } catch (err) {
+        const msg = (err && err.message) || "خطأ";
+        if (/مفيش موديل متاح/.test(msg) || /فلتر|رد فاضي|مش مفهوم|مفيش اتصال/.test(msg)) throw err;
+        fails.push(label + ": " + msg);
+      }
+    }
+    throw new Error("كل المفاتيح فشلت:\n" + fails.join("\n"));
+  }
+
+  async function aiReadFiles() {
+    const keys = aiKeys();
+    if (!keys.length) { aiSetStatus("aiStatus", "مفيش مفتاح محفوظ. حط مفتاح Gemini الأول.", true); return; }
+    const pasted = (document.getElementById("aiText") && document.getElementById("aiText").value || "").trim();
+    if (!aiFiles.length && !pasted) { aiSetStatus("aiStatus", "اختار ملف أو صورة الأول، أو الزق الكلام.", true); return; }
+    const btn = document.getElementById("aiReadBtn");
+    if (btn) btn.disabled = true;
+    aiSetStatus("aiStatus", "بجهّز الملفات…", false);
+    try {
+      const parts = [];
+      let inlineBytes = 0;
+      for (let i = 0; i < aiFiles.length; i++) {
+        const f = aiFiles[i].file;
+        aiSetStatus("aiStatus", "بجهّز «" + f.name + "»…", false);
+        const chunks = await aiFileParts(f);
+        parts.push({ text: "ملف: " + f.name });
+        for (let c = 0; c < chunks.length; c++) {
+          const chunk = chunks[c];
+          if (chunk.kind === "inline") {
+            inlineBytes += Math.round((chunk.inline_data.data.length * 3) / 4);
+            if (inlineBytes > AI_MAX_INLINE) {
+              throw new Error("الملفات كبيرة أوي على طلب واحد (أكتر من ١٨ ميجا). شيل ملف كبير وارفع تاني — آخر ملف عدّى الحد: «" + f.name + "».");
+            }
+            parts.push({ inline_data: chunk.inline_data });
+          } else {
+            parts.push({ text: chunk.text });
+          }
+        }
+      }
+      if (pasted) parts.push({ text: "كلام مكتوب من المستخدم:\n" + pasted.slice(0, 20000) });
+      const data = await aiAskAllKeys(parts, aiPromptText(), aiSchema());
+      const parsed = aiToParsed(data);
+      if (!parsed.rows.length && !parsed.errors.length) {
+        aiSetStatus("aiStatus", "مقدرتش أطلّع مواد من اللي بعتّه. جرب ملف أوضح، أو استخدم اللصق.", true);
+        return;
+      }
+      aiSetStatus("aiStatus", "", false);
+      renderImportPreview(parsed);
+      const box = document.getElementById("importPreview");
+      if (box && box.scrollIntoView) box.scrollIntoView({ block: "center", behavior: "smooth" });
+    } catch (err) {
+      aiSetStatus("aiStatus", (err && err.message) ? err.message : "حصلت مشكلة. جرب تاني.", true);
+    } finally {
+      updateAiUi();
+    }
+  }
+
+  function aiPromptText() {
+    return "الملفات دي فيها معلومات عن ترم دراسي: قايمة مواد، جدول امتحانات نهائي، جدول ميدتيرم، وصور/سكرين شوت لمحاضرات لسه عليه. " +
+      "استخرج صورة واحدة كاملة للترم: لكل مادة اسمها زي ما هي مكتوبة، وتاريخ امتحانها النهائي بصيغة YYYY-MM-DD، والوحدات أو المحاضرات بتاعتها بساعاتها لو مذكورة. " +
+      "لو المادة متكررة في أكتر من ملف، اجمعها في مادة واحدة. " +
+      "مهم جدًا: أي تاريخ أو عدد وحدات مش موجود في الملفات، سيبه فاضي وحطه في notes وقل مش موجود — متخترعش ولا تخمّن تاريخ. " +
+      "لو السنة مش مكتوبة، خد السنة اللي تخلي التاريخ في المستقبل القريب. " +
+      "لو الملفات مفيهاش مواد خالص، رجّع subjects فاضية.";
+  }
+
+  function aiSchema() {
+    return {
+      type: "object",
+      properties: {
+        subjects: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              name: { type: "string" },
+              exam_date: { type: "string", description: "YYYY-MM-DD أو فاضي لو مش موجود" },
+              units: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: { name: { type: "string" }, hours: { type: "number" } },
+                  required: ["name", "hours"]
+                }
+              }
+            },
+            required: ["name"]
+          }
+        },
+        notes: { type: "array", items: { type: "string" } }
+      },
+      required: ["subjects"]
+    };
+  }
+
+  (function aiWiring() {
+    const fileInput = document.getElementById("aiFiles");
+    const readBtn = document.getElementById("aiReadBtn");
+    const keyInput = document.getElementById("aiKey");
+    const saveBtn = document.getElementById("aiSaveKey");
+    const clearBtn = document.getElementById("aiClearKey");
+    const toggle = document.getElementById("aiKeyToggle");
+    const panel = document.getElementById("aiKeyPanel");
+    const textArea = document.getElementById("aiText");
+    if (!fileInput || !readBtn || !keyInput) return;
+
+    function aiAddFiles(list) {
+      Array.prototype.slice.call(list || []).forEach(function (file) {
+        const dup = aiFiles.some(function (f) { return f.file.name === file.name && f.file.size === file.size; });
+        if (!dup) aiFiles.push({ file: file });
+      });
+      aiRenderFileList();
+      updateAiUi();
+    }
+
+    fileInput.addEventListener("change", function (e) {
+      const picked = Array.prototype.slice.call(e.target.files || []);
+      e.target.value = "";
+      aiAddFiles(picked);
+    });
+
+    const dropZone = document.getElementById("aiDrop");
+    if (dropZone) {
+      ["dragenter", "dragover"].forEach(function (ev) {
+        dropZone.addEventListener(ev, function (e) { e.preventDefault(); dropZone.classList.add("is-drag"); });
+      });
+      ["dragleave", "dragend"].forEach(function (ev) {
+        dropZone.addEventListener(ev, function () { dropZone.classList.remove("is-drag"); });
+      });
+      dropZone.addEventListener("drop", function (e) {
+        e.preventDefault();
+        dropZone.classList.remove("is-drag");
+        const dropped = e.dataTransfer && e.dataTransfer.files;
+        if (dropped && dropped.length) aiAddFiles(dropped);
+      });
+    }
+
+    if (saveBtn) saveBtn.addEventListener("click", function () {
+      const value = String(keyInput.value || "").trim();
+      if (!value) { aiSetStatus("aiStatus", "اكتب المفتاح الأول.", true); return; }
+      if (value.length < 20) { aiSetStatus("aiStatus", "المفتاح ده قصير أوي. اتأكد إنك ناسخه كامل.", true); return; }
+      const list = aiKeys();
+      const exists = list.some(function (k) { return k.key === value; });
+      if (!exists) list.push({ id: "k" + Date.now().toString(36), key: value });
+      aiSaveKeys(list);
+      keyInput.value = "";
+      aiSetStatus("aiStatus", "المفتاح اتحفظ على الجهاز ده.", false);
+      if (panel) panel.hidden = true;
+      updateAiUi();
+    });
+
+    if (clearBtn) clearBtn.addEventListener("click", function () {
+      aiSaveKeys([]);
+      aiSetActive("");
+      keyInput.value = "";
+      aiSetStatus("aiStatus", "المفاتيح اتشالت من الجهاز.", false);
+      updateAiUi();
+    });
+
+    if (toggle) toggle.addEventListener("click", function () {
+      if (panel) panel.hidden = !panel.hidden;
+    });
+
+    if (textArea) textArea.addEventListener("input", updateAiUi);
+    readBtn.addEventListener("click", aiReadFiles);
+    aiRenderKeyList();
+    updateAiUi();
+  })();
+
+  /* ===== المساعد: شات عربي + تسجيل صوتي (بيستخدم نفس المفاتيح) ===== */
+  let chatTurns = [];
+  let chatFiles = [];
+  let chatBusy = false;
+  let micRecorder = null;
+  let micChunks = [];
+
+  const CHAT_ACTION_SCHEMA = {
+    type: "object",
+    properties: {
+      reply: { type: "string" },
+      action: {
+        type: "object",
+        properties: {
+          type: { type: "string", enum: ["none", "add_subject", "remove_subject", "set_exam_date", "set_start_date"] },
+          subject: { type: "string" },
+          exam_date: { type: "string" },
+          units: { type: "number" },
+          start_date: { type: "string" }
+        },
+        required: ["type"]
+      }
+    },
+    required: ["reply", "action"]
+  };
+
+  function chatActionText(action) {
+    if (!action || action.type === "none") return "";
+    if (action.type === "add_subject") return "هزوّد مادة «" + action.subject + "» امتحانها " + action.exam_date + (action.units ? " بـ" + toArDigits(action.units) + " وحدات" : "");
+    if (action.type === "remove_subject") return "هشيل مادة «" + action.subject + "» من الخطة";
+    if (action.type === "set_exam_date") return "هغيّر تاريخ امتحان «" + action.subject + "» لـ " + action.exam_date;
+    if (action.type === "set_start_date") return "هخلّي بداية الخطة " + action.start_date;
+    return "";
+  }
+
+  function chatApplyAction(action) {
+    if (!action || action.type === "none") return false;
+    setupDraft = (function () {
+      const saved = unstore(SETUP_KEY);
+      return saved && saved.subjects ? saved : defaultSetup();
+    })();
+    if (action.type === "add_subject") {
+      const name = String(action.subject || "").trim();
+      const date = aiNormalizeDate(action.exam_date);
+      if (!name || !date) throw new Error("ناقص اسم المادة أو تاريخها.");
+      const exists = setupDraft.subjects.some(function (s) { return String(s.name || "").trim() === name; });
+      if (exists) throw new Error("المادة دي موجودة في الخطة بالفعل.");
+      const n = Math.max(1, Math.min(12, Number(action.units) || 4));
+      const units = [];
+      for (let i = 1; i <= n; i++) units.push({ name: "محاضرة " + i, hours: 1, hard: false });
+      setupDraft.subjects.push({ name: name, examDate: date, units: units });
+    } else if (action.type === "remove_subject") {
+      const name = String(action.subject || "").trim();
+      const before = setupDraft.subjects.length;
+      setupDraft.subjects = setupDraft.subjects.filter(function (s) { return String(s.name || "").trim() !== name; });
+      if (setupDraft.subjects.length === before) throw new Error("مفيش مادة بالاسم ده في الخطة.");
+      if (!setupDraft.subjects.length) setupDraft.subjects = defaultSetup().subjects;
+    } else if (action.type === "set_exam_date") {
+      const name = String(action.subject || "").trim();
+      const date = aiNormalizeDate(action.exam_date);
+      if (!date) throw new Error("التاريخ مش واضح.");
+      const s = setupDraft.subjects.filter(function (x) { return String(x.name || "").trim() === name; })[0];
+      if (!s) throw new Error("مفيش مادة بالاسم ده في الخطة.");
+      s.examDate = date;
+    } else if (action.type === "set_start_date") {
+      const date = aiNormalizeDate(action.start_date);
+      if (!date) throw new Error("التاريخ مش واضح.");
+      setupDraft.startDate = date;
+    } else {
+      throw new Error("طلب غير معروف.");
+    }
+    saveSetupDraft();
+    renderSetupScreen();
+    const ok = generateFromDraft();
+    return ok !== false;
+  }
+
+  function chatRender() {
+    const log = document.getElementById("chatLog");
+    if (!log) return;
+    if (!chatTurns.length) {
+      log.innerHTML = '<div class="chat-empty">مفيش رسايل لسه. اسأل عن أي حاجة في خطتك.</div>';
+      return;
+    }
+    log.innerHTML = chatTurns.map(function (t) {
+      const heard = t.heard ? '<div class="chat-heard">فهمت إنك بتقول: ' + esc(t.heard) + "</div>" : "";
+      if (t.role === "proposal") {
+        return heard + '<div class="chat-proposal"><div class="chat-msg from-ai">' + esc(t.text || "") + "</div>" +
+          '<div class="chat-diff">' + esc(chatActionText(t.action)) + "</div>" +
+          '<div class="chat-proposal-actions"><button type="button" class="btn btn-primary chat-apply" data-turn="' + t.id + '">طبّق التعديل</button>' +
+          '<button type="button" class="btn btn-ghost chat-drop" data-turn="' + t.id + '">إلغاء</button></div></div>';
+      }
+      return heard + '<div class="chat-msg ' + (t.role === "user" ? "from-user" : "from-ai") + '">' +
+        (t.audio ? '<span class="chat-audio">تسجيل صوتي</span>' : "") +
+        esc(t.text || "") + "</div>";
+    }).join("");
+    Array.prototype.forEach.call(log.querySelectorAll(".chat-apply"), function (btn) {
+      btn.addEventListener("click", function () {
+        const turn = chatTurns.filter(function (t) { return String(t.id) === btn.getAttribute("data-turn"); })[0];
+        if (!turn) return;
+        try {
+          const ok = chatApplyAction(turn.action);
+          turn.applied = true;
+          turn.role = "model";
+          turn.text = (turn.text ? turn.text + "\n\n" : "") + (ok ? "تم ✅ الخطة اتعدلت." : "الخطة اتعدلت بس فيه تحذيرات، بص على الإعداد.");
+          chatStatus("", false);
+        } catch (err) {
+          chatStatus((err && err.message) || "مقدرتش أطبق التعديل.", true);
+        }
+        chatRender();
+      });
+    });
+    Array.prototype.forEach.call(log.querySelectorAll(".chat-drop"), function (btn) {
+      btn.addEventListener("click", function () {
+        chatTurns = chatTurns.filter(function (t) { return String(t.id) !== btn.getAttribute("data-turn"); });
+        chatRender();
+      });
+    });
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function chatStatus(text, isError) {
+    const el = document.getElementById("chatStatus");
+    if (!el) return;
+    el.className = "chat-status ai-status" + (text ? " is-shown" : "") + (isError ? " is-error" : "");
+    el.textContent = text || "";
+  }
+
+  function planSubjects() {
+    try {
+      if (typeof SUBJECTS !== "undefined" && Array.isArray(SUBJECTS)) return SUBJECTS;
+      if (typeof DATA !== "undefined" && DATA && Array.isArray(DATA.SUBJECTS)) return DATA.SUBJECTS;
+    } catch (e) {}
+    return [];
+  }
+
+  function chatPlanContext() {
+    const today = getTodayIso();
+    const days = (typeof SCHEDULE !== "undefined" ? SCHEDULE : []).filter(function (d) { return d.date >= today; }).slice(0, 10);
+    const units = {};
+    planSubjects().forEach(function (s) {
+      (s.units || []).forEach(function (u) { units[u.id] = s.name + " - " + u.name; });
+    });
+    const lines = days.map(function (d) {
+      const items = (d.items || []).map(function (it) { return (units[it.u] || it.u) + " (" + it.h + "س)"; });
+      const bits = [];
+      if (d.exam) bits.push("امتحان: " + ((planSubjects().filter(function (s) { return s.id === d.exam; })[0] || {}).name || d.exam));
+      if (d.task) bits.push(d.task);
+      if (items.length) bits.push(items.join("، "));
+      return d.date + " (" + d.day + "): " + (bits.join(" · ") || "يوم فاضي") + (d.hours ? " — " + d.hours + " ساعات" : "");
+    });
+    const exams = planSubjects().filter(function (s) { return s.examDate; })
+      .map(function (s) { return s.name + ": " + s.examDate; });
+    return "خطة أحمد الحالية (تبدأ " + ((typeof SCHEDULE !== "undefined" && SCHEDULE[0]) ? SCHEDULE[0].date : "") + "):\n" +
+      lines.join("\n") + "\nالامتحانات: " + exams.join("، ");
+  }
+
+  function chatPrompt(userText, wantJson) {
+    const history = chatTurns.slice(-8).map(function (t) {
+      return (t.role === "user" ? "أنا: " : "المساعد: ") + (t.text || (t.audio ? "[تسجيل صوتي]" : ""));
+    }).join("\n");
+    return "إنت مساعد مصري بيتكلم عامية مصرية بسيطة وودودة مع أحمد. " +
+      "إنت مساعد عام: أي حاجة يجيبها — سؤال، فكرة، قلق، كلام عابر — اتكلم فيها عادي وساعده. " +
+      "عمرك ما ترفض رسالة عادية بكلام زي «ده مش من اختصاصي» أو «مش مجال شغلي»؛ ده ممنوع تمامًا. " +
+      "تنظيم خطته الدراسية جزء من شغلك، مش الشغل كله: لما يبعتلك مواد أو جداول أو يطلب تعديل، نظّمها. " +
+      "لو بعتلك مرفق (صورة أو تسجيل أو ملف) متفترضش إنه جدول امتحانات: بص عليه الأول وقول بلغتك هو فيه إيه. " +
+      "ولو مكنش فيه مواد ولا تواريخ، رد على اللي فيه عادي (مثلاً «سمعتك بتقول…» أو «الصورة دي فيها كذا») من غير أي كلام عن الاستيراد أو إنك مش لاقي مواد. " +
+      "الاقتراح بتاع تعديل الخطة بيتبعت بس لما يكون فيه فعلاً مواد أو مواعيد تستاهل. " +
+      "ولو سأل عن خطته أو أسبوعه استخدم الخطة اللي تحت كمرجع، ومتخترعش مواعيد مش موجودة فيها. " +
+      "حدودك الوحيدة: متغيّرش خطة دكتوره أو جرعاته أو مكمّلاته، ومتخترعش حقائق طبية أو قانونية — لو السؤال طبي أو قانوني قول إنه يسأل مختص. " +
+      "خليك قصير وبأسلوبه، سطرين تلاتة مش مقال.\n" +
+      "لو طلب منك تغيير في الخطة، متعملوش بنفسك: رجّع في reply سطر قصير بتقول هتعمل إيه، وفي action التغيير المطلوب. " +
+      "أنواع action المسموحة: add_subject (subject + exam_date + units)، remove_subject (subject)، set_exam_date (subject + exam_date)، set_start_date (start_date). " +
+      "لو مش طلب تغيير، خلي action.type = none. متخترعش تواريخ.\n\n" +
+      chatPlanContext() + "\n\n" +
+      (history ? "المحادثة السابقة:\n" + history + "\n\n" : "") +
+      (wantJson
+        ? "ده تسجيل صوتي من أحمد. اكتب في understood اللي فهمته منه بالعامية في سطر قصير، وفي answer ردك عليه.\n"
+        : "") +
+      "رسالة أحمد دلوقتي: " + (userText || "تسجيل صوتي (اسمع اللي فيه ورد)");
+  }
+
+  function chatToWav(arrayBuffer) {
+    return new Promise(function (resolve, reject) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) { reject(new Error("المتصفح مش قادر يقرا التسجيل.")); return; }
+      const ctx = new Ctx();
+      ctx.decodeAudioData(arrayBuffer.slice(0), function (buf) {
+        try {
+          const target = 16000;
+          const ch = buf.getChannelData(0);
+          const ratio = buf.sampleRate / target;
+          const len = Math.floor(ch.length / ratio);
+          const out = new Int16Array(len);
+          for (let i = 0; i < len; i++) {
+            const s = Math.max(-1, Math.min(1, ch[Math.floor(i * ratio)] || 0));
+            out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+          }
+          const header = new ArrayBuffer(44);
+          const view = new DataView(header);
+          function str(off, s) { for (let i = 0; i < s.length; i++) view.setUint8(off + i, s.charCodeAt(i)); }
+          str(0, "RIFF"); view.setUint32(4, 36 + out.length * 2, true); str(8, "WAVE");
+          str(12, "fmt "); view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true);
+          view.setUint32(24, target, true); view.setUint32(28, target * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true);
+          str(36, "data"); view.setUint32(40, out.length * 2, true);
+          const bytes = new Uint8Array(header.byteLength + out.length * 2);
+          bytes.set(new Uint8Array(header), 0);
+          bytes.set(new Uint8Array(out.buffer), 44);
+          let bin = "";
+          for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+          ctx.close();
+          resolve(btoa(bin));
+        } catch (e) { reject(new Error("مقدرتش أجهّز التسجيل.")); }
+      }, function () { reject(new Error("مقدرتش أقرا التسجيل ده.")); });
+    });
+  }
+
+  async function chatSend(text, audioB64) {
+    if (chatBusy) return;
+    if (!aiKeys().length) { chatStatus("مفيش مفتاح محفوظ. روح للإعداد وحط مفتاح Gemini الأول.", true); return; }
+    const userText = String(text || "").trim();
+    const pendingFiles = chatFiles.slice();
+    if (!userText && !audioB64 && !pendingFiles.length) { chatStatus("اكتب سؤالك أو سجّل أو ارفق ملف الأول.", true); return; }
+    chatBusy = true;
+    chatStatus("بفكر…", false);
+    chatTurns.push({ role: "user", text: userText || (pendingFiles.length ? "[" + pendingFiles.map(function (f) { return f.name; }).join("، ") + "]" : ""), audio: !!audioB64 });
+    chatRender();
+    const parts = [];
+    if (audioB64) parts.push({ inline_data: { mime_type: "audio/wav", data: audioB64 } });
+    for (let fi = 0; fi < pendingFiles.length; fi++) {
+      const f = pendingFiles[fi];
+      const chunks = await aiFileParts(f);
+      parts.push({ text: "مرفق: " + f.name });
+      for (let ci = 0; ci < chunks.length; ci++) {
+        parts.push(chunks[ci].kind === "inline" ? { inline_data: chunks[ci].inline_data } : { text: chunks[ci].text });
+      }
+    }
+    chatFiles = [];
+    chatChipsRender();
+    parts.push({ text: userText || "شوف المرفق ده ورد عليه." });
+    try {
+      let answer = "", heard = "";
+      if (audioB64) {
+        const out = await aiAskAllKeys(parts, chatPrompt(userText, true), {
+          type: "object",
+          properties: { understood: { type: "string" }, answer: { type: "string" } },
+          required: ["understood", "answer"]
+        });
+        heard = String((out && out.understood) || "").trim();
+        answer = String((out && out.answer) || "").trim();
+        if (heard) chatTurns[chatTurns.length - 1].heard = heard;
+      } else {
+        const out = await aiAskAllKeys(parts, chatPrompt(userText), CHAT_ACTION_SCHEMA);
+        answer = String((out && out.reply) || "").trim();
+        const act = out && out.action;
+        if (act && act.type && act.type !== "none") {
+          chatTurns.push({ id: Date.now(), role: "proposal", text: answer, action: act });
+          chatStatus("", false);
+          chatRender();
+          return;
+        }
+      }
+      if (!answer) throw new Error("مفيش رد واضح من جوجل. جرب تاني.");
+      chatTurns.push({ role: "model", text: answer });
+      chatStatus("", false);
+    } catch (err) {
+      chatStatus((err && err.message) ? err.message : "حصلت مشكلة. جرب تاني.", true);
+      chatTurns.pop();
+    } finally {
+      chatBusy = false;
+      chatRender();
+    }
+  }
+
+  function chatChipsRender() {
+    const box = document.getElementById("chatChips");
+    if (!box) return;
+    box.innerHTML = chatFiles.map(function (f, i) {
+      return '<span class="chat-chip">' + esc(f.name) + ' <button type="button" class="chip-x" data-i="' + i + '">×</button></span>';
+    }).join("");
+    Array.prototype.forEach.call(box.querySelectorAll(".chip-x"), function (b) {
+      b.addEventListener("click", function () {
+        chatFiles.splice(Number(b.getAttribute("data-i")), 1);
+        chatChipsRender();
+      });
+    });
+  }
+
+  (function chatWiring() {
+    const sendBtn = document.getElementById("chatSendBtn");
+    const micBtn = document.getElementById("chatMicBtn");
+    const input = document.getElementById("chatText");
+    const clearBtn = document.getElementById("chatClearBtn");
+    if (!sendBtn || !micBtn || !input) return;
+
+    const fileInput = document.getElementById("chatFile");
+    if (fileInput) fileInput.addEventListener("change", function (e) {
+      const picked = Array.prototype.slice.call(e.target.files || []);
+      e.target.value = "";
+      picked.forEach(function (f) {
+        const dup = chatFiles.some(function (x) { return x.name === f.name && x.size === f.size; });
+        if (!dup) chatFiles.push(f);
+      });
+      chatChipsRender();
+    });
+
+    sendBtn.addEventListener("click", function () {
+      const text = input.value;
+      input.value = "";
+      chatSend(text, null);
+    });
+
+    clearBtn.addEventListener("click", function () {
+      chatTurns = [];
+      chatStatus("", false);
+      chatRender();
+    });
+
+    let micTimer = 0;
+    let micStart = 0;
+    function micLabel(text, recording) {
+      const lbl = document.getElementById("chatMicLabel");
+      if (lbl) lbl.textContent = text;
+      micBtn.classList.toggle("is-recording", !!recording);
+    }
+    function micStopTimer() {
+      if (micTimer) { clearInterval(micTimer); micTimer = 0; }
+      const t = document.getElementById("chatTimer");
+      if (t) { t.hidden = true; t.textContent = "0:00"; }
+    }
+
+    micBtn.addEventListener("click", function () {
+      if (micRecorder && micRecorder.state === "recording") {
+        micBtn.disabled = true;
+        micLabel("بجهّز التسجيل…", false);
+        micRecorder.stop();
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+        micLabel("المتصفح ده مش بيدعم التسجيل — اكتب سؤالك", false);
+        chatStatus("المتصفح ده مش بيدعم التسجيل. اكتب سؤالك بالكلام عادي.", true);
+        return;
+      }
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        try {
+          micChunks = [];
+          micRecorder = new MediaRecorder(stream);
+          micRecorder.ondataavailable = function (e) { if (e.data && e.data.size) micChunks.push(e.data); };
+          micRecorder.onstop = async function () {
+            micStopTimer();
+            micBtn.disabled = true;
+            micLabel("ببعت التسجيل…", false);
+            stream.getTracks().forEach(function (t) { t.stop(); });
+            const blob = new Blob(micChunks, { type: micRecorder.mimeType || "audio/webm" });
+            chatStatus("بجهّز التسجيل…", false);
+            try {
+              const wav = await chatToWav(await blob.arrayBuffer());
+              chatStatus("", false);
+              await chatSend("", wav);
+            } catch (err) {
+              chatStatus((err && err.message) || "مقدرتش أقرا التسجيل.", true);
+            }
+            micBtn.disabled = false;
+            micLabel("دوس على المايك واحكي", false);
+          };
+          micRecorder.start();
+          micStart = Date.now();
+          micBtn.disabled = false;
+          micLabel("بسجّل… دوس توقّف", true);
+          chatStatus("", false);
+          micStopTimer();
+          const timerEl = document.getElementById("chatTimer");
+          if (timerEl) { timerEl.hidden = false; timerEl.textContent = "0:00"; }
+          micTimer = setInterval(function () {
+            const secs = Math.floor((Date.now() - micStart) / 1000);
+            const mm = Math.floor(secs / 60), ss = ("0" + (secs % 60)).slice(-2);
+            if (timerEl) timerEl.textContent = mm + ":" + ss;
+          }, 500);
+        } catch (e) {
+          micLabel("مقدرتش أبدأ التسجيل — اكتب سؤالك", false);
+          chatStatus("مقدرتش أبدأ التسجيل. اكتب سؤالك بالكلام.", true);
+        }
+      }).catch(function () {
+        micLabel("المتصفح رفض المايك — اكتب سؤالك", false);
+        chatStatus("المتصفح رفض المايك. اسمح بالميكروفون من إعدادات المتصفح، أو اكتب سؤالك بالكلام.", true);
+      });
+    });
+
+    chatRender();
+  })();
 
   /* ========================================================================
      المزامنة الاختيارية مع سيرفر Node.js (server/server.js)
@@ -1842,6 +2961,8 @@
   }
 
   document.getElementById("loginBtn").addEventListener("click", function () { authGo("login"); });
+  const loginForm = document.getElementById("loginForm");
+  if (loginForm) loginForm.addEventListener("submit", function (e) { e.preventDefault(); authGo("login"); });
   document.getElementById("registerBtn").addEventListener("click", function () { authGo("register"); });
   document.getElementById("skipLoginBtn").addEventListener("click", function () { showScreen("focus"); });
   document.getElementById("loginPass").addEventListener("keydown", function (e) {
@@ -1905,7 +3026,7 @@
       const row = document.createElement("div");
       row.className = "studio-row";
       row.innerHTML =
-        '<div class="studio-thumb" style="background-image:url(\'' + sc.poster + '\')"></div>' +
+        '<div class="studio-thumb" style="background-image:url(\'' + esc((local && local.poster) || sc.poster) + '\')"></div>' +
         '<div class="studio-info">' +
           '<div class="studio-name">' + esc(sc.name) + "</div>" +
           '<div class="studio-state">' + (local
@@ -1916,8 +3037,88 @@
             (local ? '<button type="button" class="btn btn-ghost" data-clear="' + sc.id + '">امسح</button>' : "") +
           "</div>" +
         "</div>";
+      row.setAttribute("data-drop-scene", sc.id);
       box.appendChild(row);
     });
+  }
+
+  (function studioDragDrop() {
+    const box = document.getElementById("studioList");
+    if (!box) return;
+    box.addEventListener("dragover", function (e) {
+      const row = e.target.closest("[data-drop-scene]");
+      if (!row) return;
+      e.preventDefault();
+      row.classList.add("is-drag");
+    });
+    box.addEventListener("dragleave", function (e) {
+      const row = e.target.closest("[data-drop-scene]");
+      if (row) row.classList.remove("is-drag");
+    });
+    box.addEventListener("drop", function (e) {
+      const row = e.target.closest("[data-drop-scene]");
+      if (!row) return;
+      e.preventDefault();
+      row.classList.remove("is-drag");
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      studioSave(row.getAttribute("data-drop-scene"), file);
+    });
+  })();
+
+  const STUDIO_OK = /^video\/(mp4|webm|ogg)$/;
+
+  function studioPosterFromFile(file) {
+    return new Promise(function (resolve) {
+      let url;
+      try { url = URL.createObjectURL(file); } catch (e) { resolve(""); return; }
+      const v = document.createElement("video");
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = "metadata";
+      const done = function (out) { try { URL.revokeObjectURL(url); } catch (e) {} resolve(out || ""); };
+      const timer = setTimeout(function () { done(""); }, 6000);
+      v.onloadeddata = function () {
+        try {
+          v.currentTime = Math.min(1, (v.duration || 2) / 3);
+        } catch (e) {}
+      };
+      v.onseeked = function () {
+        try {
+          const c = document.createElement("canvas");
+          const w = v.videoWidth || 720, h = v.videoHeight || 405;
+          c.width = Math.min(720, w);
+          c.height = Math.round(c.width * h / w);
+          c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+          clearTimeout(timer);
+          done(c.toDataURL("image/jpeg", 0.8));
+        } catch (e) { clearTimeout(timer); done(""); }
+      };
+      v.onerror = function () { clearTimeout(timer); done(""); };
+      v.src = url;
+    });
+  }
+
+  async function studioSave(sceneId, file) {
+    if (!file || !sceneId) return;
+    const typeOk = STUDIO_OK.test(String(file.type || "").toLowerCase());
+    const nameOk = /\.(mp4|webm|ogg)$/i.test(file.name || "");
+    if (!typeOk && !nameOk) {
+      studioMsg("الملف «" + file.name + "» صيغته مش من اللي المتصفح بيشغلها. حوّله mp4 (أو webm) وارفعه تاني — من أي برنامج تحويل أو من الموبايل مباشرة.", true);
+      return;
+    }
+    studioMsg("بنحفظ الكليب على الجهاز...", false);
+    let poster = "";
+    try { poster = await studioPosterFromFile(file); } catch (e) { poster = ""; }
+    try {
+      await mediaTx("readwrite", function (st) { return st.put({ blob: file, name: file.name, at: Date.now(), poster: poster }, sceneId); });
+      if (localVideos[sceneId]) URL.revokeObjectURL(localVideos[sceneId].url);
+      localVideos[sceneId] = { url: URL.createObjectURL(file), name: file.name, size: file.size, poster: poster };
+      renderStudioScreen();
+      studioMsg(poster ? "تم. الكليب والبوستر بتاعه اتحفظوا، وهيتشغّل في الجلسة الجاية." : "تم حفظ الكليب. المتصفح مقدرش يطلّع منه بوستر، فهيشتغل ببوستر المشهد الأصلي.", false);
+    } catch (err) {
+      studioMsg("المتصفح مش قادر يخزّن الفيديو ده (مساحة أو وضع خاص).", true);
+    }
   }
 
   document.getElementById("studioList").addEventListener("change", async function (e) {
@@ -1926,17 +3127,8 @@
     const sceneId = input.getAttribute("data-scene");
     const file = input.files && input.files[0];
     if (!file || !sceneId) return;
-    if (!/^video\//.test(file.type)) { studioMsg("الملف ده مش فيديو.", true); return; }
-    studioMsg("بنحفظ الكليب على الجهاز...", false);
-    try {
-      await mediaTx("readwrite", function (st) { return st.put({ blob: file, name: file.name, at: Date.now() }, sceneId); });
-      if (localVideos[sceneId]) URL.revokeObjectURL(localVideos[sceneId].url);
-      localVideos[sceneId] = { url: URL.createObjectURL(file), name: file.name, size: file.size };
-      renderStudioScreen();
-      studioMsg("تم. الكليب هيتشغّل في الجلسة الجاية بدل الملف المدمج.", false);
-    } catch (err) {
-      studioMsg("المتصفح مش قادر يخزّن الفيديو ده (مساحة أو وضع خاص).", true);
-    }
+    input.value = "";
+    await studioSave(sceneId, file);
   });
 
   document.getElementById("studioList").addEventListener("click", async function (e) {

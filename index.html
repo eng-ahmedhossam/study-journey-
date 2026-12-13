@@ -35,7 +35,7 @@
         <div class="login-title">رحلة المذاكرة</div>
         <div class="meta">سجّل دخول عشان تقدّمك يتزامن بين أجهزتك</div>
       </div>
-      <div class="card">
+      <form class="card" id="loginForm">
         <div class="field">
           <label class="field-label" for="loginUser">اسم المستخدم</label>
           <input id="loginUser" class="text-input" autocomplete="username" placeholder="مثال: ahmed">
@@ -45,7 +45,8 @@
           <input id="loginPass" class="text-input" type="password" autocomplete="current-password" placeholder="٨ حروف على الأقل">
         </div>
         <div class="sync-msg" id="loginMsg"></div>
-        <button type="button" class="btn btn-primary" id="loginBtn">دخول</button>
+        <button type="submit" class="btn btn-primary" id="loginBtn">دخول</button>
+      </form>
         <div class="login-actions">
           <button type="button" class="btn btn-soft" id="registerBtn">حساب جديد</button>
           <button type="button" class="btn btn-ghost" id="skipLoginBtn">ابدأ من غير حساب</button>
@@ -144,7 +145,7 @@
           <div class="stat-lbl">تركيز النهاردة</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num">٣ ساعات</div>
+          <div class="stat-num" id="todayGoal">—</div>
           <div class="stat-lbl">هدف اليوم</div>
         </div>
       </div>
@@ -302,7 +303,7 @@
 
       <div class="card">
         <div class="card-head" style="margin-bottom:0;">
-          <span class="card-title" id="scheduleProgressLabel">خلصت ٠ من ٣٧ وحدة</span>
+          <span class="card-title" id="scheduleProgressLabel">التقدّم</span>
           <span class="meta" id="scheduleProgressPct">٠٪</span>
         </div>
         <div class="bar-track">
@@ -351,55 +352,114 @@
          ======================================================================== -->
     <section class="screen" id="screen-setup">
       <div class="screen-head">
-        <h1 class="screen-title">إعداد الخطة</h1>
+        <h1 class="screen-title">خطة الترم</h1>
         <button type="button" class="btn btn-soft" id="resetSetupBtn">رجّع الخطة الأصلية</button>
       </div>
 
-      <div class="card" id="importCard">
-        <div class="card-head">
-          <span class="card-title">استيراد جدول الامتحانات</span>
+      <div class="card step-card" id="importCard">
+        <div class="step-line"><span class="step-num">١</span><span class="step-title">هات اللي عندك</span></div>
+        <div class="meta">صور أو سكرين شوت لجدول الامتحانات والمواد والمحاضرات اللي فاضلة، أو PDF وWord وExcel وPowerPoint وصوت وفيديو. ارفعهم كلهم مرة واحدة.</div>
+
+        <label class="dropzone" id="aiDrop">
+          <input type="file" id="aiFiles" multiple accept="image/*,application/pdf,audio/*,video/*,.txt,.md,.csv,.docx,.xlsx,.pptx" hidden>
+          <span class="dz-main">اختار ملفات أو صور</span>
+          <span class="dz-sub">ممكن تختار أكتر من ملف في نفس المرة</span>
+        </label>
+        <div class="file-list" id="aiFileList"></div>
+
+        <textarea id="aiText" class="text-input" rows="3" placeholder="ولو عندك كلام مكتوب، الزقه هنا (اختياري)"></textarea>
+
+        <div class="ai-key-row">
+          <button type="button" class="btn btn-ghost" id="aiKeyToggle">مفتاح Gemini</button>
+          <span class="ai-key-state" id="aiKeyState">مش محفوظ</span>
         </div>
-        <div class="meta" style="margin-bottom:8px;">
-          الصق صفوف من الشيت (اسم المادة وتاريخ الامتحان)، أو ارفع ملف CSV. التاريخ بأي شكل: 2027-01-04 أو 4/1/2027 أو 4 يناير 2027. ولو كتبت الوحدات كمان، اكتبها كده: محاضرة ١: 1.5
+        <div class="ai-key-panel" id="aiKeyPanel" hidden>
+          <input type="password" id="aiKey" class="text-input" dir="ltr" placeholder="AIza..." autocomplete="off" spellcheck="false" style="min-height:auto;height:46px;">
+          <div class="import-actions">
+            <button type="button" class="btn btn-primary" id="aiSaveKey">احفظ المفتاح</button>
+            <button type="button" class="btn btn-ghost" id="aiClearKey">امسح المفتاح</button>
+          </div>
+          <div id="aiKeyList" class="key-list"></div>
+          <div class="ai-note">
+            المفتاح بتاعك إنت. بيتخزن على الجهاز ده بس (في متصفحك)، ومش بيتبعت لأي مكان غير جوجل نفسها وقت القراءة. مش موجود في الكود ولا في الموقع، ومحدش بيشوفه غيرك. أي حد يفتح لينك الموقع من جهاز تاني لازم يحط مفتاحه هو.
+            <br>لو معندكش مفتاح: اعمل واحد مجاني من <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>.
+          </div>
         </div>
-        <textarea id="importText" class="text-input import-text" dir="ltr" rows="5" placeholder="قواعد البيانات، 2027-01-04&#10;هندسة البرمجيات، 2027-01-09، محاضرة ١: 1.5، محاضرة ٢: 1.5&#10;بحوث العمليات 2027-01-13"></textarea>
+
+        <button type="button" class="btn btn-primary btn-wide" id="aiReadBtn" disabled>اقرا واعمل الخطة</button>
+        <div class="ai-status" id="aiStatus"></div>
+        <div id="importPreview"></div>
+      </div>
+
+      <details class="card fallback-card">
+        <summary>أو اكتب الجدول بإيدك (من غير AI)</summary>
+        <div class="meta" style="margin-top:8px;">اسم المادة وتاريخ الامتحان، سطر لكل مادة. التاريخ بأي شكل: 2027-01-04 أو 4/1/2027 أو 4 يناير 2027. ولو الوحدات مكتوبة: محاضرة ١: 1.5</div>
+        <textarea id="importText" class="text-input import-text" dir="ltr" rows="5" placeholder="قواعد البيانات، 2027-01-04&#10;هندسة البرمجيات، 2027-01-09، محاضرة ١: 1.5&#10;بحوث العمليات 2027-01-13"></textarea>
         <div class="import-actions">
           <label class="btn btn-soft">ارفع CSV<input type="file" id="importFile" accept=".csv,.txt,text/csv,text/plain" hidden></label>
           <button type="button" class="btn btn-primary" id="importParseBtn">اقرا اللي لصقته</button>
         </div>
-        <div id="importPreview"></div>
-      </div>
+      </details>
 
-      <div class="card">
-        <div class="field">
+      <details class="card adv-card" id="advCard">
+        <summary>إعدادات متقدمة (المواد، الساعات، أول يوم)</summary>
+        <div class="field" style="margin-top:10px;">
           <label class="field-label" for="setupStartDate">أول يوم في الخطة</label>
           <input type="date" id="setupStartDate" class="text-input">
         </div>
         <div class="meta">الجدول بيتولّد من اليوم ده لحد آخر امتحان، وبيسيب اليوم اللي قبل كل امتحان للمراجعة.</div>
-      </div>
 
-      <div class="card">
-        <div class="card-head">
+        <div class="card-head" style="margin-top:12px;">
           <span class="card-title">المواد والامتحانات</span>
           <button type="button" class="btn btn-soft" id="addSubjectBtn">أضف مادة</button>
         </div>
         <div id="setupSubjects"></div>
-      </div>
 
-      <div class="card">
-        <div class="card-title" style="margin-bottom:6px;">ساعاتك في اليوم</div>
+        <div class="card-title" style="margin:12px 0 6px;">ساعاتك في اليوم</div>
         <div class="meta" style="margin-bottom:10px;">لو عندك كلية أو جيم، علّم على اليوم وسيبه صفر.</div>
         <div id="setupWeek"></div>
-      </div>
 
-      <div class="setup-msg" id="setupMsg"></div>
-
-      <button type="button" class="btn btn-primary" id="generateBtn">ولّد الجدول</button>
+        <div class="setup-msg" id="setupMsg"></div>
+        <button type="button" class="btn btn-primary btn-wide" id="generateBtn" style="margin-top:10px;">ولّد الجدول</button>
+      </details>
     </section>
 
     <!-- ========================================================================
          الشاشة ٧: استوديو المشاهد (ترفع كليب من الموبايل وتشوفه على طول)
          ======================================================================== -->
+    <section class="screen" id="screen-chat">
+      <div class="screen-head">
+        <h1 class="screen-title">المساعد</h1>
+        <button type="button" class="btn btn-soft" id="chatClearBtn">امسح المحادثة</button>
+      </div>
+      <div class="card">
+        <div class="meta">اسألني عن خطتك، أو عن حاجة مش فاهمها، أو ابعتلي تسجيل صوتي. المفتاح اللي حطيته في الإعداد هو اللي بيشتغل هنا كمان.</div>
+        <div class="chat-log" id="chatLog"></div>
+        <div class="chat-status ai-status" id="chatStatus"></div>
+        <div class="chat-attach-row">
+          <label class="chat-attach" id="chatAttachLbl" title="ارفق صورة أو ملف">
+            <input type="file" id="chatFile" multiple accept="image/*,application/pdf,audio/*,video/*,.txt,.md,.csv,.docx,.xlsx,.pptx" hidden>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16.5 6.5v9a4.5 4.5 0 0 1-9 0V6a3 3 0 0 1 6 0v8.5a1.5 1.5 0 0 1-3 0V7h-1.5v7.5a3 3 0 0 0 6 0V6a4.5 4.5 0 0 0-9 0v9.5a6 6 0 0 0 12 0v-9h-1.5Z"/></svg>
+            <span>ارفق ملف</span>
+          </label>
+          <div class="chat-chips" id="chatChips"></div>
+        </div>
+        <div class="chat-input-row">
+          <textarea id="chatText" class="text-input" rows="2" placeholder="اكتب سؤالك…"></textarea>
+          <button type="button" class="btn btn-primary chat-send" id="chatSendBtn">ابعت</button>
+        </div>
+        <div class="chat-mic-row">
+          <button type="button" class="chat-mic" id="chatMicBtn" aria-label="سجّل صوتك">
+            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M12 15a3.5 3.5 0 0 0 3.5-3.5V6a3.5 3.5 0 1 0-7 0v5.5A3.5 3.5 0 0 0 12 15Zm5.5-3.5a5.5 5.5 0 0 1-11 0H4.5a7.5 7.5 0 0 0 6.5 7.4V22h2v-3.1a7.5 7.5 0 0 0 6.5-7.4h-2Z"/></svg>
+          </button>
+          <div class="chat-mic-text">
+            <span class="chat-mic-label" id="chatMicLabel">دوس على المايك واحكي</span>
+            <span class="chat-timer" id="chatTimer" hidden>0:00</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <section class="screen" id="screen-studio">
       <div class="screen-head">
         <h1 class="screen-title">المشاهد</h1>
@@ -436,6 +496,7 @@
       <button type="button" class="nav-btn" data-nav="progress">التقدّم</button>
       <button type="button" class="nav-btn" data-nav="setup">الإعداد</button>
       <button type="button" class="nav-btn" data-nav="studio">المشاهد</button>
+      <button type="button" class="nav-btn" data-nav="chat">المساعد</button>
     </nav>
   </div>
 
